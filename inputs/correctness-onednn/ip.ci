@@ -5,7 +5,8 @@
 # blocks the weights left to the primitive by the kernel's M tile and keeps
 # the MB/OC cache guards for plain weights only; mb 1, 4 and 32 sit on both
 # sides of them. ba user weights are still accepted. ab weights, which it
-# declines, go to the gemm inner product (gemm:rvv, f32, on the rvjit sgemm).
+# declines, go to the gemm inner product (gemm:rvv, f32; upstream's on both
+# builds).
 
 --reset
 --dt=f32,bf16:bf16:f32,f16:f16:f32,f16:f16:f16

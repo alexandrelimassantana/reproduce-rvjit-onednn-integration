@@ -22,7 +22,9 @@ performance), then prints the markdown.
   performance  per problem, rvjit against upstream (speedup: GFLOPS ratio, or
                time ratio for perf-CI medians; > 1 is faster), summarized
                over all problems, per data type x weights tag, and per
-               (upstream impl, rvjit impl); the slowest problems
+               (upstream impl, rvjit impl); the slowest problems; the
+               problems only one build could run. Problems skipped on both
+               builds are counted apart (a dataset with only those: SKIPPED)
 """
 
 import argparse
@@ -205,6 +207,19 @@ def summary_row(label, ps):
             sum(x > 1 for x in fin), gmean(p["ctime_ratio"] for p in ps)]
 
 
+def not_run_md(not_run, skipped, heading=False):
+    """The problems only one build ran: which build could not, and which."""
+    out = []
+    for flavor, ps in not_run.items():
+        if ps:
+            out += ["", f"### Not run on {flavor} ({len(ps)}, first 20)", ""]
+            out += [f"- `{p['desc']}` {p['dt']}: ran on the other build as "
+                    f"{p['cand_impl'] or p['base_impl']}" for p in ps[:20]]
+    if skipped:
+        out += ["", f"{skipped} problems were skipped on both builds."]
+    return out
+
+
 def report_performance(root, args):
     read = read_perfci if args.method == "perfci" else read_perf
     found = {f: logs(root, f, args.method, args.id) for f in (args.base, args.cand)}
@@ -228,14 +243,28 @@ def report_performance(root, args):
                 "base_ctime_ms": b[3], "cand_ctime_ms": c[3],
                 "speedup": speedup,
                 "ctime_ratio": c[3] / b[3] if b[3] > 0 else float("nan")})
-    # Problems a build skipped (e.g. a data type the CPU lacks) have no
-    # implementation or time: they are counted apart, not in the summaries
-    measured = [p for p in problems
-                if p["base_impl"] and p["cand_impl"] and math.isfinite(p["speedup"])]
-    skipped = len(problems) - len(measured)
+    # A problem has no implementation or time when a build did not run it.
+    # Neither build ran it: benchdnn skipped it (e.g. a data type the CPU
+    # lacks), which is expected. Only one build ran it: the other failed or
+    # declined it, which is a finding the report must show.
+    ran = lambda p, side: bool(p[side + "_impl"]) and p[side + "_time_ms"] > 0
+    measured = [p for p in problems if ran(p, "base") and ran(p, "cand")
+                and math.isfinite(p["speedup"])]
+    skipped = [p for p in problems if not ran(p, "base") and not ran(p, "cand")]
+    only = {"base": [], "cand": []}
+    for p in problems:
+        if ran(p, "base") != ran(p, "cand"):
+            only["cand" if ran(p, "base") else "base"].append(p)
+    not_run = {args.base: only["base"], args.cand: only["cand"]}
+    if not problems:
+        return ["no logs of " + args.id + " on both flavors"], "FAIL", problems
     if not measured:
-        return [f"no problem of {args.id} ran on both flavors"
-                + (f" ({skipped} skipped)" if skipped else "")], "FAIL", problems
+        if not any(not_run.values()):
+            return [f"no problem of {args.id} can run on this machine: all "
+                    f"{len(skipped)} were skipped on both builds (e.g. a data "
+                    "type the CPU lacks)"], "SKIPPED", problems
+        return [f"no problem of {args.id} ran on both builds"] + not_run_md(
+            not_run, len(skipped)), "FAIL", problems
     problems = measured
     head = ["problems", "speedup geomean", "median", "min", "max", "faster",
             "ctime ratio geomean"]
@@ -259,12 +288,20 @@ def report_performance(root, args):
         [[f"`{p['desc']}`", p["dt"], p["wtag"], p["cand_impl"], p["speedup"],
           p["ctime_ratio"]] for p in slow])
     kind = "time ratio of perf-CI medians" if args.method == "perfci" else "GFLOPS ratio"
+    notes = []
+    if skipped:
+        notes.append(f"{len(skipped)} problems were skipped on both builds (e.g. "
+                     "a data type the CPU lacks) and are left out.")
+    if any(not_run.values()):
+        notes.append("Problems one build could not run are left out of the "
+                     "summaries; they are listed at the end.")
     md = [f"Speedup is {args.cand} over {args.base} ({kind}; > 1 is faster); "
           f"the creation-time ratio is {args.cand}'s over {args.base}'s (< 1 is "
-          "faster).", ""] + (
-        [f"{skipped} problems were not measured on both builds (skipped) and "
-         "are left out.", ""] if skipped else []) + md
-    return md, f"{len(problems)} problems, geomean speedup {gmean(p['speedup'] for p in problems):.3f}", problems
+          "faster).", ""] + [n + "\n" for n in notes] + md
+    md += not_run_md(not_run, 0, heading=True)
+    verdict = f"{len(problems)} problems, geomean speedup {gmean(p['speedup'] for p in problems):.3f}"
+    verdict += "".join(f"; {len(v)} not run on {k}" for k, v in not_run.items() if v)
+    return md, verdict, problems
 
 
 def main():

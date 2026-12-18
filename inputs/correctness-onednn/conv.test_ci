@@ -1,5 +1,5 @@
 # oneDNN's conv/test_conv_ci, the batch of ctest's test_benchdnn_modeC_conv_ci_cpu,
-# copied from the PR's head (405c79074978) and limited to inference: the
+# copied from the PR's head (2a59f41a2d0f) and limited to inference: the
 # builds have the inference workload only, so the backward sections are
 # removed, and BWD_D from the BF32 and TF32 section. Everything else is unchanged.
 

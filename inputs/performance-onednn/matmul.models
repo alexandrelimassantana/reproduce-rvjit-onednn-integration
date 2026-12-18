@@ -1,5 +1,5 @@
 # oneDNN's model shapes on the matmul paths matmul.nightly leaves out: the
-# bf16 GEMM path (jit:rvv), with the shapes of the perf-CI nightly (ResNet-50
+# bf16 GEMM path (jit:rvv, a control: the PR does not change it), with the shapes of the perf-CI nightly (ResNet-50
 # and BERT inner products as matmuls), bias on and off.
 
 --reset

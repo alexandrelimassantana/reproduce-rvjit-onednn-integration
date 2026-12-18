@@ -22,7 +22,7 @@
 --batch=shapes_basic
 --batch=shapes_mobilenet
 
-# gemm convolution (gemm:rvv, f32, on the rvjit sgemm): ncsp data, which the
+# gemm convolution (gemm:rvv, f32, a control: the PR does not change it): ncsp data, which the
 # nhwc-only brgemm and 1x1 convolutions decline; test_conv_ci's "f32 abx
 # format" section with the post-ops it takes
 --reset

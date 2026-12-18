@@ -1,5 +1,11 @@
 # BananaPi F3: rvjit against upstream
 
+> **Out of date.** This report measured the previous version of the PR, a
+> stack of four parts that also generated the GEMM and 1x1-convolution
+> kernels (head `3fb9a98b581a`). The PR now holds the third-party and brgemm
+> parts only (see the README); this report is replaced when the
+> BananaPi F3 run of that version is analyzed.
+
 Reference results of this repository's evaluation, to compare yours with.
 They come from one run of the 24 jobs (`scripts/slurm/submit.sh run`) on
 2026-10-28. `analysis/compare.py` produced the tables and

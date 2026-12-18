@@ -1,4 +1,6 @@
-# Smoke tests of the convolutions the PR changes, on small problems.
+# Smoke tests of the brgemm convolution the PR changes and of upstream's 1x1
+# convolution (jit_1x1:rvv, a control: the PR does not change it), on small
+# problems.
 
 # brgemm convolution (brgemm:rvv) at its edges: ow 19 (declined) and 20, IC
 # below 16 (declined), OC below the kernel's M tile (weights stay plain) and
@@ -41,9 +43,8 @@ ic64ih56oc256oh56kh1ph0n"resnet_50:res2a_branch1"
 ic256ih56oc64oh56kh1ph0n"resnet_50:res2b_branch2a"
 
 # User weights in the fixed OC-blocked tags, which upstream's 1x1 convolution
-# accepts when the block matches its VLEN; the PR's accepts only its tuned
-# block, so these run on whichever implementation takes them (the change of
-# implementation shows in dispatch.csv)
+# accepts when the block matches its VLEN; both builds run it, so these show
+# whether the PR changed which implementation takes them (dispatch.csv)
 --reset
 --dt=f32
 --dir=FWD_B --alg=direct --mb=1

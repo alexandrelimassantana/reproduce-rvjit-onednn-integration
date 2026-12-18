@@ -39,6 +39,12 @@ Writes:
   duplicates.csv                  every case measured more than once: in the
                                   same dataset under another name, or in
                                   several datasets
+  not_measured.csv                every problem not measured on both flavors:
+                                  `status` is "not run on <flavor>" (the
+                                  other flavor ran it, e.g. a primitive that
+                                  failed to create) or "skipped on both" (e.g.
+                                  a data type the CPU lacks); report.md lists
+                                  the first and counts the second
 
 Problems that ran on different implementations (`impl differs`) keep their
 own (baseline impl, candidate impl) rows and are left out of the overall
@@ -138,6 +144,73 @@ def pair_perfci(ci, base, cand):
     both["comparison"] = (both["id"] + " " + both["dt"] + " wtag="
                           + both["wtag"] + " t" + both["threads"].astype(str))
     return both
+
+
+def not_measured(df, base, cand, source):
+    """One row per problem that is not in compare.csv because a flavor did not
+    run it: `status` is "not run on <flavor>" when the other flavor did, and
+    "skipped on both" when neither did. Same notion of "ran" as pair() and
+    pair_perfci()."""
+    df = df.copy()
+    if source == "perf":
+        bench = [c for c in df.columns
+                 if c not in RUN + EXP + MEAS + ["engine", "impl"]]
+        df[bench] = df[bench].fillna("")
+        df["ran"] = pd.to_numeric(df["avg_Gflops"], errors="coerce") > 0
+        key = EXP + bench
+        df["case_desc"] = df["desc"] if "desc" in df else ""
+    else:
+        df["time_ms"] = pd.to_numeric(df["time_ms"], errors="coerce")
+        df["ran"] = df["impl"].notna() & (df["impl"] != "") & (df["time_ms"] > 0)
+        key = EXP + ["prb"]
+        df["dt"] = df["prb"].apply(prb_option, args=("dt", "f32"))
+        df["case_desc"] = df["prb"].str.split().str[-1]
+    df["impl"] = df["impl"].fillna("")
+    ran = df.groupby(key + ["flavor"])["ran"].any().unstack("flavor")
+    for flavor in (base, cand):
+        if flavor not in ran:
+            ran[flavor] = False
+    ran = ran[[base, cand]].fillna(False).astype(bool).reset_index()
+    ran = ran[~(ran[base] & ran[cand])]
+    first = (df[df["ran"]].drop_duplicates(key + ["flavor"])
+             [key + ["flavor", "impl", "case_desc"]])
+    ran = ran.merge(first.rename(columns={"flavor": "ran_on", "impl": "impl_on"}),
+                    on=key, how="left")
+    ran = ran[ran["ran_on"].isna() | (ran["ran_on"] == np.where(ran[base], base, cand))]
+    ran["status"] = np.where(ran[base] | ran[cand],
+                             np.where(ran[base], "not run on " + cand,
+                                      "not run on " + base), "skipped on both")
+    if ran["case_desc"].isna().any():
+        names = df.drop_duplicates(key)[key + ["case_desc"]]
+        ran = ran.drop(columns="case_desc").merge(names, on=key, how="left")
+    ran["source"] = source
+    cols = ["machine", "id", "driver", "dt", "threads", "case_desc", "status",
+            "ran_on", "impl_on", "source"]
+    return ran[cols].rename(columns={"case_desc": "desc"})
+
+
+def not_measured_section(machine, missing, base, cand):
+    m = missing[missing["machine"] == machine]
+    if m.empty:
+        return []
+    one = m[m["status"] != "skipped on both"]
+    both = int((m["status"] == "skipped on both").sum())
+    md = ["", "### Problems one build did not run", ""]
+    md += [f"{both} problems were skipped on both builds (e.g. a data type the "
+           "CPU lacks) and are left out of every table."] if both else []
+    if one.empty:
+        return md + ["", "No problem ran on only one build."]
+    md += ["", "These problems ran on one build only, so they are left out of "
+           "the tables above: a failure to create a primitive, or a problem "
+           "the build declines.", ""]
+    rows = (one.groupby(["id", "dt", "status", "impl_on"], sort=True)
+            .size().reset_index(name="problems"))
+    md += md_table(rows, ["id", "dt", "status", "impl_on", "problems"])
+    md += ["", f"<details><summary>The {len(one)} problems</summary>", ""]
+    md += [f"- {r.id} `{r.desc}` {r.dt}: {r.status}; {r.ran_on} ran it on "
+           f"`{r.impl_on}`" for r in one.itertuples()]
+    md += ["", "</details>"]
+    return md
 
 
 def summarize(df, by, base, cand):
@@ -337,7 +410,7 @@ def correctness_section(machine, ctest, correctness, dispatch, base, cand):
 
 
 def write_report(path, datasets, primitives, base, cand, checks=(None,) * 3,
-                 cases=None, dups=None, figures=None):
+                 cases=None, dups=None, figures=None, missing=None):
     """Per machine: the ctest and correctness verdicts, then each primitive's
     ensemble and its datasets."""
     bi, ci = f"{base}_impl", f"{cand}_impl"
@@ -358,6 +431,8 @@ def write_report(path, datasets, primitives, base, cand, checks=(None,) * 3,
         if datasets is None:
             continue
         md += cases_section(machine, cases, dups)
+        if missing is not None:
+            md += not_measured_section(machine, missing, base, cand)
         d = datasets[datasets["machine"] == machine]
         p = primitives[primitives["machine"] == machine]
         if not d.empty:
@@ -397,7 +472,7 @@ def main():
         os.path.abspath(args.csv_dir)), "figures")
     figures = os.path.relpath(figures, os.path.abspath(args.csv_dir))
 
-    parts = []
+    parts, missing = [], []
     for name, pairing in (("perf.csv", pair), ("perfci.csv", pair_perfci)):
         path = os.path.join(args.csv_dir, name)
         if os.path.isfile(path):
@@ -406,7 +481,11 @@ def main():
                 continue
             parts.append(pairing(df, args.base, args.cand)
                          .assign(source=name[:-4]))
+            missing.append(not_measured(df, args.base, args.cand, name[:-4]))
     both = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
+    missing = pd.concat(missing, ignore_index=True) if missing else None
+    if missing is not None:
+        missing.to_csv(os.path.join(args.csv_dir, "not_measured.csv"), index=False)
     checks = tuple(read_csv(args.csv_dir, name)
                    for name in ("ctest.csv", "correctness.csv", "dispatch.csv"))
     report = os.path.join(args.csv_dir, "report.md")
@@ -450,7 +529,7 @@ def main():
     overall.to_csv(os.path.join(args.csv_dir, "summary_by_primitive.csv"),
                    index=False)
     write_report(report, datasets, overall, args.base, args.cand, checks,
-                 cases, dups, figures)
+                 cases, dups, figures, missing)
 
     pd.set_option("display.width", 200)
     pd.set_option("display.max_rows", 500)
@@ -462,6 +541,9 @@ def main():
     print(f"\nreport: {report}", file=sys.stderr)
     print(f"\n{len(every)} problems compared, {len(unique)} unique cases; "
           f"tables in {args.csv_dir}", file=sys.stderr)
+    if missing is not None:
+        for status, n in missing["status"].value_counts().items():
+            print(f"{n} problems {status} (not_measured.csv)", file=sys.stderr)
 
 
 if __name__ == "__main__":

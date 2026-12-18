@@ -1,5 +1,5 @@
-# Smoke tests of the pre-packed weights of the rv64 GEMM (jit:rvv), on small
-# problems at their edges: N tails, N below one strip, broadcast and per-batch
+# Smoke tests of the pre-packed weights of the rv64 GEMM (jit:rvv, upstream's
+# on both builds: the PR does not change it), on small problems at their edges: N tails, N below one strip, broadcast and per-batch
 # weights, bias and post-ops, the transposed tag, and thread partitions over M
 # and K.
 

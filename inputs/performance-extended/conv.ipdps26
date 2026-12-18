@@ -1,9 +1,9 @@
 # dt: f32,bf16:bf16:f32,f16:f16:f32
 #
-# The IPDPS'26 convolutions that reach an implementation the PR changes,
+# The IPDPS'26 convolutions that reach a brgemm or 1x1 implementation,
 # forward with bias, nhwc, batch 1, under natural dispatch: the 1x1 ones go to
-# the 1x1 convolution (f32) or the brgemm one (bf16, f16), the others to the
-# brgemm convolution.
+# the 1x1 convolution (f32; the PR does not change it, a control) or the
+# brgemm one (bf16, f16), the others to the brgemm convolution.
 
 --dir=FWD_B --alg=direct --mb=1
 --stag=axb --dtag=axb --wtag=any

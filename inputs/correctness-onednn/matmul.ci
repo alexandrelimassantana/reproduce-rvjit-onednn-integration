@@ -1,7 +1,8 @@
 # Matmul over oneDNN's CI shapes (shapes_2d_ci: DLRM, NCF, RNN-T; shapes_2d,
-# shapes_3d) on the rv64 GEMM (jit:rvv): every data-type path, the weights
-# left to the primitive (pre-packed panels) against row- and column-major
-# user weights, and the attributes the f32 path takes.
+# shapes_3d) on the rv64 GEMM (jit:rvv; a control, the PR does not change it):
+# every data-type path, the weights left to the primitive (pre-packed panels)
+# against row- and column-major user weights, and the attributes the f32 path
+# takes.
 
 # Every data-type path
 --reset

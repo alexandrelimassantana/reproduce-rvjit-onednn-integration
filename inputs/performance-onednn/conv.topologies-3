@@ -1,0 +1,17 @@
+# Part 3 of 6 of the inference topologies (split by problem count so that each job fits its time limit).
+# oneDNN's inference topologies on the convolution (brgemm:rvv, jit_1x1:rvv for
+# what it takes first), nhwc, batch 1, weights left to the primitive; timed with the perf-CI method.
+# Selected by a dispatch census (benchdnn --mode=I on both builds, 1 and 8
+# threads): every oneDNN inference batch with at least 10 problems that reach
+# brgemm:rvv*. Reference-implementation problems are skipped.
+
+--reset
+--dt=f32,bf16:bf16:f32,f16:f16:f32
+--dir=FWD_B --alg=direct
+--mb=1
+--stag=axb --dtag=axb --wtag=any
+--skip-impl=ref
+--batch=shapes_googlenet_v1
+--batch=shapes_googlenet_v3
+--batch=shapes_yolov2
+--batch=shapes_unet
