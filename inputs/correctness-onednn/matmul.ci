@@ -9,17 +9,17 @@
 --dt=f32,f16:f16:f16,bf16:bf16:bf16,s8:s8:s32
 --stag=abx --dtag=abx
 --wtag=any,abx,ba
---batch=shapes_2d_ci
---batch=shapes_2d
+--batch=include/shapes_2d_ci
+--batch=include/shapes_2d
 --wtag=any,abx,acb
---batch=shapes_3d
+--batch=include/shapes_3d
 
 # The other int8 source and destination types
 --reset
 --dt=u8:s8:s32,u8:s8:f32,s8:s8:s8
 --stag=abx --dtag=abx
 --wtag=any,abx,ba
---batch=shapes_2d_ci
+--batch=include/shapes_2d_ci
 
 # f32 with a bias (one value per N) and post-ops
 --reset
@@ -28,4 +28,4 @@
 --wtag=any,abx,ba
 --bia-dt=f32 --bia_mask=2
 --attr-post-ops=,relu,add:f32:per_oc
---batch=shapes_2d_ci
+--batch=include/shapes_2d_ci

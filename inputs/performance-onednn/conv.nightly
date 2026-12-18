@@ -16,7 +16,7 @@
 # *******************************************************************************
 #
 # Copied from oneDNN .github/automation/performance/inputs/conv_nightly at the PR's head
-# (2a59f41a2d0f). Changes: the --attr-fpmath=bf16 variants are removed (no
+# (d17d7fe84259). Changes: the --attr-fpmath=bf16 variants are removed (no
 # bf16/f16 down-conversion of f32 problems in this evaluation), and --batch=conv names include/conv.pr.
 --reset
 --batch=include/conv.pr

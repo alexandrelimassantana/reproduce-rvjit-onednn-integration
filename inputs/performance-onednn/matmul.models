@@ -6,6 +6,7 @@
 --dt=bf16:bf16:bf16
 --bia-dt=undef
 --bia_mask=2
---batch=shapes_converted_ip_inf_lb_resnet
+112x2048:2048x1000n"resnet:ip1*1"
+64x2048:2048x1000n"resnet_sparse:ip1*1"
 --bia_mask=4
 --batch=shapes_bert

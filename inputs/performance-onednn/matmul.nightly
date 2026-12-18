@@ -16,7 +16,7 @@
 # *******************************************************************************
 #
 # Copied from oneDNN .github/automation/performance/inputs/matmul_nightly at the PR's head
-# (2a59f41a2d0f). Changes: the --attr-fpmath=bf16 variants are removed (no
+# (d17d7fe84259). Changes: the --attr-fpmath=bf16 variants are removed (no
 # bf16/f16 down-conversion of f32 problems in this evaluation), and --batch=matmul names include/matmul.pr.
 --reset
 --batch=include/matmul.pr
@@ -25,7 +25,8 @@
 --dt=f32,s8:s8:f32
 --bia-dt=f32,undef
 --bia_mask=2
---batch=shapes_converted_ip_inf_lb_resnet
+112x2048:2048x1000n"resnet:ip1*1"
+64x2048:2048x1000n"resnet_sparse:ip1*1"
 --bia_mask=4
 --batch=shapes_bert
 
@@ -34,6 +35,7 @@
 --dt=f16:f16:f16
 --bia-dt=undef
 --bia_mask=2
---batch=shapes_converted_ip_inf_lb_resnet
+112x2048:2048x1000n"resnet:ip1*1"
+64x2048:2048x1000n"resnet_sparse:ip1*1"
 --bia_mask=4
 --batch=shapes_bert
